@@ -336,5 +336,6 @@ public final class Hooks {
         hook(0x3495c, new F() { public boolean at(Cpu c) { return fit(c); } });
         hook(0x34a08, new F() { public boolean at(Cpu c) { return reveal(c); } });
         hook(0x3405c, new F() { public boolean at(Cpu c) { return draw(c); } });
+        Coop.install();
     }
 }

@@ -123,7 +123,7 @@ final class Engine implements Runnable, Wipi.Env {
                     double now = clock;
                     int before = w.timerFires;
                     boolean more = w.fireTimers(false);
-                    if (w.timerFires != before) { lastFire = now; tap(); continue; }
+                    if (w.timerFires != before) { lastFire = now; tap(); Coop.tick(); continue; }
                     long next = more ? w.nextDelay() : 10;
                     wait = next <= 0 ? 1 : Math.min(next, 10);
                 }

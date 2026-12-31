@@ -21,7 +21,8 @@ import java.io.File;
 import java.util.HashSet;
 
 public class Main extends Activity implements Engine.Out, GameView.Keys, InputManager.InputDeviceListener {
-    private Engine engine;
+    Engine engine;
+    private Together play;
     private Sound sound;
     private Screen screen;
     private GameView view;
@@ -66,6 +67,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         }, new Files(new File(getFilesDir(), "save")), sound, this);
         engine.setSpeed(Prefs.SPEEDS[Prefs.speed]);
         engine.start();
+        play = new Together(this);
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(this, null);
     }
 
@@ -95,6 +97,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
     @Override protected void onDestroy() {
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(this);
         if (dialog != null) { AlertDialog d = dialog; dialog = null; d.dismiss(); }
+        play.stop();
         engine.quit();
         sound.release();
         screen.close();
@@ -215,7 +218,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         view.zoom(Math.abs(z) < 0.3f ? 0 : -z);
         return true;
     }
-    private void releaseKeys() {
+    void releaseKeys() {
         for (int k : held) key(false, map(k));
         held.clear();
         for (int b = GameView.A; b < sent.length; b++) button(false, b);
@@ -235,6 +238,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
     private String[] rows() {
         float s = Prefs.SPEEDS[Prefs.speed];
         return new String[]{
+                Coop.on() ? "Chơi chung với " + Coop.link.friend + "..." : "Chơi chung hai máy...",
                 "Tốc độ game: " + (s == (int) s ? "" + (int) s : "" + s) + "x",
                 "Nâng nét đồ họa: " + new String[]{"Tắt", "Nét 2x", "Mượt 3x", "Mượt 4x"}[Prefs.upscale],
                 "Kiểu màn: " + (Prefs.wide ? "Ngang, nhìn rộng" : "Dọc như bản gốc"),
@@ -251,7 +255,8 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
                 "Thoát game"};
     }
     private void change(int row, ArrayAdapter<String> list) {
-        switch (row) {
+        if (row == 0) { play.menu(); return; }
+        switch (row - 1) {
             case 0: Prefs.speed = (Prefs.speed + 1) % Prefs.SPEEDS.length; engine.setSpeed(Prefs.SPEEDS[Prefs.speed]); break;
             case 1: Prefs.upscale = (Prefs.upscale + 1) % 4; screen.redo(); break;
             case 2: Prefs.wide = !Prefs.wide; Toast.makeText(this, "Lưu game rồi thoát ra mở lại để đổi kiểu màn", Toast.LENGTH_LONG).show(); break;
@@ -293,11 +298,13 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         list.addAll(rows());
     }
 
-    private interface Pick { void row(int i, ArrayAdapter<String> list); }
-    private void open(String title, String[] items, final Pick pick) {
+    interface Pick { void row(int i, ArrayAdapter<String> list); }
+    /** Đang nối với máy kia thì game không dừng lại khi mở bảng. */
+    private void open(String title, String[] items, Pick pick) { open(title, items, pick, null); }
+    ArrayAdapter<String> open(String title, String[] items, final Pick pick, final Runnable closed) {
         if (dialog != null) { AlertDialog d = dialog; dialog = null; d.dismiss(); }
         releaseKeys();
-        engine.setPaused(true);
+        engine.setPaused(!Coop.on());
         final ArrayAdapter<String> list = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new java.util.ArrayList<>(java.util.Arrays.asList(items)));
         ListView v = new ListView(this);
         v.setAdapter(list);
@@ -316,6 +323,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
             public void onDismiss(DialogInterface x) {
                 if (dialog != d) return;
                 dialog = null;
+                if (closed != null) closed.run();
                 immersive();
                 engine.setPaused(false);
             }
@@ -323,6 +331,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         dialog = d;
         d.show();
         v.requestFocus();
+        return list;
     }
     private void settings() {
         if (dialog != null) return;

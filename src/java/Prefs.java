@@ -16,6 +16,8 @@ final class Prefs {
     static boolean sharpText;  // chữ vẽ bằng font thật, tắt thì dùng font pixel
     static boolean centre;     // nhân vật luôn ở giữa màn, tắt thì khung nhìn lệch về phía trước như bản gốc
     static boolean map;        // bản đồ khu vực ở màn hình phụ, mặc định tắt
+    static String name;        // tên hiện trên đầu khi chơi chung
+    static boolean pvp;        // đồng ý đánh nhau khi chơi chung
     private static SharedPreferences p;
 
     static void load(Context c) {
@@ -31,12 +33,15 @@ final class Prefs {
         centre = p.getBoolean("centre", true);
         music = p.getBoolean("music", true);
         effects = p.getBoolean("effects", true);
+        pvp = p.getBoolean("pvp", false);
+        name = p.getString("name", "");
+        if (name.isEmpty()) name = android.os.Build.MODEL;
     }
 
     static void save() {
         p.edit().putInt("speed", speed).putInt("upscale", upscale).putBoolean("stretch", stretch).putBoolean("wide", wide)
                 .putInt("keys", keys).putBoolean("zoom", zoom)
-                .putBoolean("sharpText", sharpText).putBoolean("map", map).putBoolean("centre", centre).putBoolean("music", music).putBoolean("effects", effects).apply();
+                .putBoolean("sharpText", sharpText).putBoolean("map", map).putBoolean("centre", centre).putBoolean("music", music).putBoolean("effects", effects).putBoolean("pvp", pvp).putString("name", name).apply();
     }
 
     private static int clamp(int v, int n) { return v < 0 || v >= n ? 0 : v; }

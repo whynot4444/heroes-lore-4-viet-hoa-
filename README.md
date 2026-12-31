@@ -1,6 +1,6 @@
 # Heroes Lore 4 Việt hóa
 
-Phiên bản 1.0.3-vi.5 cho Android 7.0 trở lên.
+Phiên bản 1.0.3-vi.6 cho Android 7.0 trở lên.
 
 ## Tính năng
 
@@ -15,5 +15,6 @@ Phiên bản 1.0.3-vi.5 cho Android 7.0 trở lên.
 - Phóng to 1 đến 4 lần bằng cần phải
 - Tốc độ game từ 1x đến 20x
 - Hiệu ứng âm thanh giải mã từ dữ liệu gốc
+- Chơi chung hai máy qua wifi hoặc hotspot: đi chung, đánh chung quái và boss, đánh nhau (PvP), trao đổi đồ và tiền (mặc định tắt)
 - Bản đồ khu vực ở màn hình phụ cho máy hai màn hình, hiện cả trong cảnh kể chuyện (mặc định tắt)
 - Mục gian lận: hồi HP, bất tử, tăng chỉ số

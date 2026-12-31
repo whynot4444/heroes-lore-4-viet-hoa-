@@ -6,9 +6,10 @@ import wipi.Cpu;
 public final class MapPeek {
     int w, h;            // số ô
     byte[] cells;        // 1 đi được, 2 vật cản sát lối đi, 0 trống
-    int[] marks;         // {loại, x, y} tính bằng điểm ảnh; 0 mình, 1 NPC, 2 lối đi, 3 quái
+    int[] marks;         // {loại, x, y} tính bằng điểm ảnh; 0 mình, 1 NPC, 2 lối đi, 3 quái, 4 bạn chơi chung
     String title = "";
     boolean lurein;
+    String mate;         // tên bạn chơi chung đang ở cùng khu
 
     private static int g(int off) { return Hooks.g(off); }
     private static int r(int a) { return Hooks.cpu.rd32(a); }
@@ -48,6 +49,7 @@ public final class MapPeek {
         int[] a = new int[600];
         int n = 0;
         if (onMap) { a[n++] = 0; a[n++] = hx; a[n++] = hy; }
+        if (Coop.together()) { a[n++] = 4; a[n++] = Coop.mate.x; a[n++] = Coop.mate.y; p.mate = Coop.link.friend; }
         int npc = g(0x1c), count = s8(npc + 8);
         for (int i = 1; i < count && n < 300; i++) {
             int e = npc + 12 + 12 * i, x = s16(e), y = s16(e + 2), type = Hooks.cpu.rd8(e + 4), kind = Hooks.cpu.rd8(e + 7);

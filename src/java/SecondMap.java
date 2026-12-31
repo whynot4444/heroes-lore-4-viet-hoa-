@@ -144,7 +144,7 @@ public class SecondMap extends Activity {
 
     private static final class MapView extends View {
         private static final int BACK = 0xff0b0f18, SOFT = 0xff8494ac;
-        private static final int[] TINT = {0xff188c5a, 0xffffbe46, 0xff5acdff, 0xfff05454};
+        private static final int[] TINT = {0xff188c5a, 0xffffbe46, 0xff5acdff, 0xfff05454, 0xff62f07a};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), pixel = new Paint(), smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final Bitmap tyr, lurein;
         private Bitmap ground;
@@ -204,10 +204,11 @@ public class SecondMap extends Activity {
             float r = Math.max(unit * 1.1f, scale * 0.6f);
             for (int pass = 0; pass < 2; pass++) for (int i = 0; i + 2 < p.marks.length; i += 3) {
                 int kind = p.marks[i];
-                if ((kind == 0) != (pass == 1)) continue;   // nhân vật luôn nằm trên các chấm khác
+                if ((kind == 0 || kind == 4) != (pass == 1)) continue;   // nhân vật luôn nằm trên các chấm khác
                 float x = left + (p.marks[i + 1] / 16f - used.left) * scale, y = up + (p.marks[i + 2] / 16f - used.top) * scale;
                 paint.setColor(TINT[kind]);
                 if (kind == 0) hero(c, p, x, y, unit * 4.2f);
+                else if (kind == 4) { paint.setColor(BACK); c.drawCircle(x, y, unit * 2.6f, paint); paint.setColor(TINT[4]); c.drawCircle(x, y, unit * 2.1f, paint); }
                 else if (kind == 2) c.drawRect(x - r, y - r, x + r, y + r, paint);
                 else c.drawCircle(x, y, kind == 3 ? r * 0.8f : r, paint);
             }
@@ -224,7 +225,8 @@ public class SecondMap extends Activity {
         }
 
         private void legend(Canvas c, MapPeek p, float unit) {
-            String[] names = {p.lurein ? "Lurein" : "Tyr", "NPC", "Lối đi", "Quái"};
+            String[] names = {p.lurein ? "Lurein" : "Tyr", "NPC", "Lối đi", "Quái", p.mate};
+            if (p.mate == null) names = java.util.Arrays.copyOf(names, 4);
             paint.setTextAlign(Paint.Align.LEFT);
             paint.setTextSize(unit * 3.4f);
             float total = 0;
