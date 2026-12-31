@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.10)
+project(hl4 CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+add_library(hl4 SHARED upscale.cpp glue.cpp)
+target_link_options(hl4 PRIVATE -Wl,-z,max-page-size=16384)
