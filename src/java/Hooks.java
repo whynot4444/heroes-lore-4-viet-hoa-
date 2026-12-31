@@ -63,9 +63,31 @@ public final class Hooks {
         }
         return n == o.length ? o : java.util.Arrays.copyOf(o, n);
     }
-    // Nhãn nút kiểu Xbox thay cho các phím số. 256.. = X Y A LB RB LT RT, +16 = trên thanh phím tắt
+    // Nhãn nút kiểu Xbox thay cho phím số. Số thứ tự: 1 3 5 7 9 0 #; +16 = thanh phím tắt lúc chơi, còn lại là trong menu.
+    // Thanh phím tắt đọc từ trái sang phải đúng như nút trên tay cầm: LT LB A X Y RB.
     static final int LABEL = 256;
-    static final String[] LABELS = {"X", "Y", "A", "LB", "RB", "LT", "RT"};
+    static final String[] LABELS = {"LB", "RB", "A", "LT", "RT", "", "X", "", "", "", "", "", "", "", "", "",
+            "LT", "LB", "A", "X", "Y", "RB", "RT"};
+    static String labelName(int id) { return LABELS[id - LABEL]; }
+    /** Đang điều khiển nhân vật: thanh phím tắt hiện đủ và không có menu nào mở. */
+    static boolean playing(int[] t) {
+        int bar = 0;
+        for (int i = 0; i < t.length; i += 4) {
+            if (t[i] >= LABEL + 16) bar++;
+            else if (t[i] >= LABEL) return false;
+        }
+        return bar >= 5 && m[o(GOT + 0x10064)] == 0;
+    }
+    /** Hướng nhân vật đang nhìn: 0 lên, 1 xuống, 2 trái, 3 phải. */
+    static int facing() {
+        int h = g(0x448);
+        return cpu.valid(h, 0x230) ? cpu.rd8(h + 0x226) & 3 : 1;
+    }
+    static boolean white(int x, int y) {
+        if (x < 0 || x >= screenPitch / 2 || y < 0 || y >= screenH) return false;
+        int c = px(screen + y * screenPitch + x * 2) & 0xffff;
+        return (c >> 11) > 26 && (c & 31) > 26 && (c >> 5 & 63) > 52;
+    }
     static boolean lime(int c) { return (c >> 11 & 31) > 22 && (c >> 5 & 63) > 50 && (c & 31) < 12; }
     static int label(int text, int start, int px, int y, boolean tiny) {
         if (m[text + start + 1] != 0 || start != 0) return 0;
@@ -74,6 +96,8 @@ public final class Hooks {
         int id = k < 2 ? k : k == 2 ? 2 : k == 3 ? 3 : k == 4 ? 4 : k == 6 ? 5 : 6;
         int H = screenH, W = screenPitch / 2;
         if (y == H - 28 && Math.abs(px - W / 2) <= 60 && id != 6 || id == 6 && y == H - 22 && Math.abs(px - W / 2 + 3) <= 4) return LABEL + 16 + id;
+        // bảng chọn ô để gán kỹ năng, thuốc: dãy số nằm trên một dải trắng dài
+        if (id != 6 && !tiny && white(px - 6, y + 5) && white(px + 11, y + 5)) return LABEL + 16 + id;
         if (id == 2 || id > 4 || y < 1 || px < 1 || y + 6 >= H || px + 4 >= W) return 0;
         // mũi tên đổi trang trong menu: số nằm trên nền trắng
         int c = px(screen + (y + 1) * screenPitch + (px - 1) * 2) & 0xffff;
@@ -98,6 +122,7 @@ public final class Hooks {
         for (int i = 0; i < cpu.icAddrs.length; i++) if (cpu.icAddrs[i] == IMG + 0x9260) {
             final Cpu.Intercept old = cpu.ics[i];
             cpu.ics[i] = new Cpu.Intercept() { public boolean at(Cpu c) {
+                if (c.r[14] - IMG == 0x46429) return true;      // nền của nút cửa hàng tiền thật ở góc phải
                 if (!HD || recs.isEmpty() || c.r[0] == 0) return old.at(c);
                 int sp = c.r[13], x = c.r[1], y = c.r[2], w = c.r[3], h = c.rd32(sp), a = c.rd32(sp + 4) & 255;
                 int s = c.rd32(c.r[0]);
@@ -116,6 +141,17 @@ public final class Hooks {
                 return true;
             } };
         }
+    }
+
+    // Game đẩy khung nhìn lệch 50 điểm về hướng nhân vật đang nhìn; bốn số này về 0 thì nhân vật nằm giữa
+    static volatile boolean CENTRE = true;
+    private static byte[] lead;
+    static void setCentre(boolean on) {
+        CENTRE = on;
+        if (cpu == null) return;
+        int t = o(g(0x424));
+        if (lead == null) lead = java.util.Arrays.copyOfRange(m, t, t + 4);
+        for (int i = 0; i < 4; i++) m[t + i] = on ? 0 : lead[i];
     }
 
     static int g(int off) { return cpu.rd32(GOT + off); }
@@ -213,6 +249,7 @@ public final class Hooks {
         } catch (Exception e) { HD = false; }
     }
     static boolean draw(Cpu c) { // 3405c
+        if (DBG) { int q = o(c.rd32(c.r[13] + 4)), st = c.rd32(c.r[13] + 8); if (st == 0 && m[q + 1] == 0 && m[q] > 32) System.out.println("ONE " + (char) m[q] + " lr " + Integer.toHexString(c.r[14] - IMG) + " x" + c.r[1] + " y" + c.r[2] + " small" + c.rd32(c.r[13]) + " al" + c.rd32(c.r[13] + 20) + " col" + Integer.toHexString(c.rd32(c.r[13] + 24))); }
         int sp = c.r[13];
         int surf = c.r[0], px = c.r[1], y = c.r[2], maxw = c.r[3];
         int small = c.rd32(sp), text = o(c.rd32(sp + 4)), start = c.rd32(sp + 8), skip = c.rd32(sp + 12);
@@ -292,6 +329,8 @@ public final class Hooks {
             wide[i] = ((t[i * 4 + 2] & 255) << 8 | t[i * 4 + 3] & 255) / 64f;
         }
         wrapShade();
+        lead = null;
+        setCentre(CENTRE);
         glyphs = w.env.loadResource("/vi.fnt");
         hook(0x33f74, new F() { public boolean at(Cpu c) { return measure(c); } });
         hook(0x3495c, new F() { public boolean at(Cpu c) { return fit(c); } });

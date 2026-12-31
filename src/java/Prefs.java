@@ -14,6 +14,7 @@ final class Prefs {
     static boolean zoom;       // cho phép phóng to ngắm nhân vật
     static boolean music, effects;
     static boolean sharpText;  // chữ vẽ bằng font thật, tắt thì dùng font pixel
+    static boolean centre;     // nhân vật luôn ở giữa màn, tắt thì khung nhìn lệch về phía trước như bản gốc
     static boolean map;        // bản đồ khu vực ở màn hình phụ, mặc định tắt
     private static SharedPreferences p;
 
@@ -27,6 +28,7 @@ final class Prefs {
         zoom = p.getBoolean("zoom", true);
         sharpText = p.getBoolean("sharpText", true);
         map = p.getBoolean("map", false);
+        centre = p.getBoolean("centre", true);
         music = p.getBoolean("music", true);
         effects = p.getBoolean("effects", true);
     }
@@ -34,7 +36,7 @@ final class Prefs {
     static void save() {
         p.edit().putInt("speed", speed).putInt("upscale", upscale).putBoolean("stretch", stretch).putBoolean("wide", wide)
                 .putInt("keys", keys).putBoolean("zoom", zoom)
-                .putBoolean("sharpText", sharpText).putBoolean("map", map).putBoolean("music", music).putBoolean("effects", effects).apply();
+                .putBoolean("sharpText", sharpText).putBoolean("map", map).putBoolean("centre", centre).putBoolean("music", music).putBoolean("effects", effects).apply();
     }
 
     private static int clamp(int v, int n) { return v < 0 || v >= n ? 0 : v; }

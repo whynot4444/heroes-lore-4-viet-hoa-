@@ -28,6 +28,8 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
     private AlertDialog dialog;
     private boolean ended;
     private final HashSet<Integer> held = new HashSet<>();   // phím tay cầm đang giữ
+    private volatile boolean playing;                        // đang điều khiển nhân vật, false là ở menu hay hội thoại
+    private final int[] sent = new int[GameView.MAP + 1];    // mã đã gửi cho từng nút, để lúc nhả gửi đúng mã đó
     private int hat, stick;                                  // hướng đang giữ trên d-pad kiểu hat và cần trái
 
     @Override protected void onCreate(Bundle b) {
@@ -55,6 +57,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         immersive();
         sound = new Sound(this);
         Hooks.HD = Prefs.sharpText;
+        Hooks.CENTRE = Prefs.centre;
         engine = new Engine(gw, gh, new Engine.Assets() {
             public byte[] load(String name) {
                 while (name.startsWith("/")) name = name.substring(1);
@@ -102,7 +105,10 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
     private long mapAt;
     @Override public void frame(int[] px, int w, int h) {
         Cheat.eachFrame(engine.mem());
-        screen.submit(px, w, h, Hooks.texts());
+        int[] texts = Hooks.texts();
+        boolean now2 = Hooks.playing(texts);
+        if (now2 != playing) { playing = now2; view.setPlaying(now2); }
+        screen.submit(px, w, h, texts);
         long now = android.os.SystemClock.uptimeMillis();
         if (Prefs.map && SecondMap.showing() && now - mapAt > 150) { mapAt = now; SecondMap.publish(MapPeek.read()); }
     }
@@ -119,7 +125,39 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
     }
 
     // ---- phím ----
-    @Override public void key(boolean down, int code) { engine.key(down, code); }
+    // Mã phím của game: 5 vừa đánh vừa OK, -16 menu/quay lại, * bản đồ nhỏ, # đổi hàng phím tắt hoặc xem/bỏ qua.
+    // Trong menu của game 1 3 là đổi trang, 7 9 là đổi mục con.
+    //                                 lên trái..      A    B    X    Y   LB   RB   LT   RT  cài đặt menu  bản đồ
+    private static final int[] PLAY = {-1, -2, -3, -4, '5', 0, '7', '9', '3', '0', '1', '#', 0, -16, '*'};
+    private static final int[] MENU = {-1, -2, -3, -4, '5', -16, '#', 0, '1', '3', '7', '9', 0, -16, '*'};
+
+    @Override public void button(boolean down, int b) {
+        if (b == GameView.VIEW) { if (down) settings(); return; }
+        if (!down) { if (sent[b] != 0) { engine.key(false, sent[b]); sent[b] = 0; } return; }
+        if (sent[b] != 0) return;
+        boolean play = playing;
+        if (play && b == GameView.B) { engine.dodge(); return; }
+        int code = (play ? PLAY : MENU)[b];
+        if (code != 0) { sent[b] = code; engine.key(true, code); }
+    }
+    private void key(boolean down, int code) { engine.key(down, code); }
+
+    private static int button(int k) {
+        switch (k) {
+            case KeyEvent.KEYCODE_BUTTON_A: return GameView.A;
+            case KeyEvent.KEYCODE_BUTTON_B: return GameView.B;
+            case KeyEvent.KEYCODE_BUTTON_X: return GameView.X;
+            case KeyEvent.KEYCODE_BUTTON_Y: return GameView.Y;
+            case KeyEvent.KEYCODE_BUTTON_L1: return GameView.LB;
+            case KeyEvent.KEYCODE_BUTTON_R1: return GameView.RB;
+            case KeyEvent.KEYCODE_BUTTON_L2: return GameView.LT;
+            case KeyEvent.KEYCODE_BUTTON_R2: return GameView.RT;
+            case KeyEvent.KEYCODE_BUTTON_START: return GameView.MENU;
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return GameView.VIEW;
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return GameView.MAP;
+        }
+        return -1;
+    }
 
     private static int map(int k) {
         switch (k) {
@@ -127,15 +165,9 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
             case KeyEvent.KEYCODE_DPAD_DOWN: return -2;
             case KeyEvent.KEYCODE_DPAD_LEFT: return -3;
             case KeyEvent.KEYCODE_DPAD_RIGHT: return -4;
-            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: return '5';   // đánh và OK
-            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_MENU: return -16;
-            case KeyEvent.KEYCODE_BUTTON_X: return '1';
-            case KeyEvent.KEYCODE_BUTTON_Y: return '3';
-            case KeyEvent.KEYCODE_BUTTON_L1: return '7';
-            case KeyEvent.KEYCODE_BUTTON_R1: return '9';
-            case KeyEvent.KEYCODE_BUTTON_L2: return '0';
-            case KeyEvent.KEYCODE_BUTTON_R2: return '#';
-            case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_STAR: return '*';
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: return '5';   // đánh và OK
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_MENU: return -16;
+            case KeyEvent.KEYCODE_STAR: return '*';
             case KeyEvent.KEYCODE_POUND: return '#';
         }
         return k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9 ? '0' + k - KeyEvent.KEYCODE_0 : 0;
@@ -145,8 +177,10 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         int k = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (KeyEvent.isGamepadButton(k)) view.padUsed();
-        if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_THUMBL) {
-            if (down && e.getRepeatCount() == 0) settings();
+        int b = button(k);
+        if (b >= 0) {
+            if (e.getAction() == KeyEvent.ACTION_MULTIPLE || down && e.getRepeatCount() > 0) return true;
+            button(down, b);
             return true;
         }
         if (k == KeyEvent.KEYCODE_BUTTON_THUMBR) { if (down) view.resetZoom(); return true; }
@@ -184,6 +218,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
     private void releaseKeys() {
         for (int k : held) key(false, map(k));
         held.clear();
+        for (int b = GameView.A; b < sent.length; b++) button(false, b);
         int d = hat != 0 ? hat : stick;
         if (d != 0) key(false, d);
         hat = stick = 0;
@@ -210,6 +245,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
                 "Phóng to bằng cần phải: " + on(Prefs.zoom),
                 "Nhạc nền: " + on(Prefs.music),
                 "Hiệu ứng âm thanh: " + on(Prefs.effects),
+                "Camera: " + (Prefs.centre ? "Nhân vật ở giữa" : "Nhìn lệch về phía trước như bản gốc"),
                 "Gian lận...",
                 "Phím tay cầm...",
                 "Thoát game"};
@@ -237,11 +273,19 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
             case 7: Prefs.zoom = !Prefs.zoom; if (!Prefs.zoom) view.resetZoom(); break;
             case 8: Prefs.music = !Prefs.music; sound.refresh(); break;
             case 9: Prefs.effects = !Prefs.effects; break;
-            case 10: cheats(); return;
-            case 11: open("Phím tay cầm", new String[]{"D-pad, cần trái: di chuyển", "A: đánh, OK, nói chuyện", "B: menu, quay lại",
-                    "X, Y, LB, RB, LT: kỹ năng, thuốc đã gán", "RT: đổi hàng phím tắt", "View (Select): bật/tắt bản đồ nhỏ",
-                    "Menu (Start) hoặc nhấn cần trái: cài đặt này", "Cần phải lên/xuống: phóng to, thu nhỏ", "Nhấn cần phải: về cỡ thường"}, null); return;
-            case 12: engine.quit(); if (ended) finish(); return;
+            case 10:
+                Prefs.centre = !Prefs.centre;
+                final boolean centre = Prefs.centre;
+                engine.post(new Runnable() { public void run() { Hooks.setCentre(centre); } });
+                break;
+            case 11: cheats(); return;
+            case 12: open("Phím tay cầm", new String[]{
+                    "KHI ĐANG CHƠI", "D-pad, cần trái: di chuyển", "A: đánh, nói chuyện", "B: né (lăn hoặc dịch chuyển)",
+                    "LT  LB  X  Y  RB: kỹ năng và thuốc, xếp đúng thứ tự trên thanh dưới màn hình", "RT: đổi sang hàng phím tắt thứ hai",
+                    "TRONG MENU, HỘI THOẠI", "A: chọn, OK", "B: quay lại", "LB, RB: đổi trang", "LT, RT: đổi mục con", "X: xem, xóa, bỏ qua",
+                    "LÚC NÀO CŨNG ĐƯỢC", "Start: menu của game", "Select: cài đặt này", "Nhấn cần trái: bật/tắt bản đồ nhỏ",
+                    "Cần phải lên/xuống: phóng to, thu nhỏ", "Nhấn cần phải: về cỡ thường"}, null); return;
+            case 13: engine.quit(); if (ended) finish(); return;
         }
         Prefs.save();
         view.invalidate();
@@ -263,7 +307,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         final AlertDialog d = new AlertDialog.Builder(this).setTitle(title).setView(v).setPositiveButton("Đóng", null).create();
         d.setOnKeyListener(new DialogInterface.OnKeyListener() {
             public boolean onKey(DialogInterface x, int k, KeyEvent e) {
-                boolean close = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_THUMBL;
+                boolean close = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_SELECT;
                 if (close && e.getAction() == KeyEvent.ACTION_UP) d.dismiss();
                 return close;
             }
@@ -280,7 +324,7 @@ public class Main extends Activity implements Engine.Out, GameView.Keys, InputMa
         d.show();
         v.requestFocus();
     }
-    @Override public void settings() {
+    private void settings() {
         if (dialog != null) return;
         open("Cài đặt", rows(), new Pick() { public void row(int i, ArrayAdapter<String> l) { change(i, l); } });
     }

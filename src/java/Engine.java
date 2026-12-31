@@ -34,7 +34,35 @@ final class Engine implements Runnable, Wipi.Env {
     void post(Runnable r) { synchronized (jobs) { jobs.add(r); jobs.notifyAll(); } }
 
     void key(final boolean down, final int code) {
-        post(new Runnable() { public void run() { if (!paused) w.handleKey(down ? 2 : 3, code); } });
+        post(new Runnable() { public void run() { if (!paused || !down) send(down ? 2 : 3, code); } });
+    }
+
+    private int dirHeld;                                             // hướng đang giữ
+    private final ArrayDeque<int[]> taps = new ArrayDeque<>();       // {nhấn/nhả, hướng}, mỗi khung hình của game gửi một cái
+
+    private void send(int type, int code) {
+        if (code <= -1 && code >= -4) {
+            if (type == 2) dirHeld = code; else if (dirHeld == code) dirHeld = 0;
+            if (!taps.isEmpty()) return;                             // đang né: bước cuối sẽ tự khớp lại
+        }
+        w.handleKey(type, code);
+    }
+    /** Né: game hiểu là nhấn nhanh hai lần về một hướng. */
+    void dodge() {
+        post(new Runnable() { public void run() {
+            if (paused || !taps.isEmpty()) return;
+            int d = dirHeld != 0 ? dirHeld : -1 - Hooks.facing();
+            if (dirHeld != 0) taps.add(new int[]{3, d});
+            taps.add(new int[]{2, d}); taps.add(new int[]{3, d}); taps.add(new int[]{2, d}); taps.add(new int[]{0, d});
+        } });
+    }
+    private void tap() {
+        int[] t = taps.poll();
+        if (t == null) return;
+        if (t[0] != 0) { w.handleKey(t[0], t[1]); return; }
+        if (dirHeld == t[1]) return;
+        w.handleKey(3, t[1]);
+        if (dirHeld != 0) w.handleKey(2, dirHeld);
     }
 
     void setSpeed(float s) { speed = s; }
@@ -95,7 +123,7 @@ final class Engine implements Runnable, Wipi.Env {
                     double now = clock;
                     int before = w.timerFires;
                     boolean more = w.fireTimers(false);
-                    if (w.timerFires != before) { lastFire = now; continue; }
+                    if (w.timerFires != before) { lastFire = now; tap(); continue; }
                     long next = more ? w.nextDelay() : 10;
                     wait = next <= 0 ? 1 : Math.min(next, 10);
                 }

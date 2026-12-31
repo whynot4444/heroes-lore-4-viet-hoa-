@@ -19,14 +19,15 @@ import java.util.Collections;
 
 /** Khung hình game, chữ nét cao và phím ảo xếp như tay cầm Xbox. */
 final class GameView extends View {
-    interface Keys { void key(boolean down, int code); void settings(); }
+    interface Keys { void button(boolean down, int button); }
 
     // 0..3 là bốn hướng của cần trái
-    private static final int A = 4, B = 5, X = 6, Y = 7, LB = 8, RB = 9, LT = 10, RT = 11, VIEW = 12, MENU = 13;
-    private static final String[] NAME = {"", "", "", "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "", ""};
-    /** Phím của game: 5 vừa đánh vừa OK, -16 là menu/quay lại. */
-    private static final int[] CODE = {-1, -2, -3, -4, '5', -16, '1', '3', '7', '9', '0', '#', '*', 0};
-    private static final int[] TINT = {0, 0, 0, 0, 0xff7ccf4a, 0xfff0605a, 0xff5aa8f5, 0xfff5c542, -1, -1, -1, -1, -1, -1};
+    static final int A = 4, B = 5, X = 6, Y = 7, LB = 8, RB = 9, LT = 10, RT = 11, VIEW = 12, MENU = 13, MAP = 14;
+    private static final String[] NAME = {"", "", "", "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "", "", ""};
+    /** Dòng chữ nhỏ dưới tên nút: lúc chơi và lúc ở menu. */
+    private static final String[] PLAY = {"", "", "", "", "Đánh", "Né", "", "", "", "", "", "Đổi hàng", "", "", ""},
+            CHOOSE = {"", "", "", "", "OK", "Lùi", "Xem, qua", "", "Trang", "Trang", "Mục", "Mục", "", "", ""};
+    private static final int[] TINT = {0, 0, 0, 0, 0xff7ccf4a, 0xfff0605a, 0xff5aa8f5, 0xfff5c542, -1, -1, -1, -1, -1, -1, -1};
     private static final float TEXT = 9.5f, BASE = 8.6f;     // cỡ chữ và đường chân chữ, theo điểm ảnh của game
 
     private final Keys keys;
@@ -71,6 +72,8 @@ final class GameView extends View {
         return false;
     }
     private boolean hasPad = gamepad();
+    private volatile boolean playing;
+    void setPlaying(boolean on) { playing = on; postInvalidate(); }
     void devicesChanged() { hasPad = gamepad(); layout(); invalidate(); }
     void padUsed() { hasPad = true; if (touchedKeys) { touchedKeys = false; layout(); invalidate(); } }
 
@@ -100,10 +103,11 @@ final class GameView extends View {
         pads[LB].set(edge + sw + gap, ly, edge + 2 * sw + gap, ly + sh);
         pads[RT].set(w - edge - sw, ry, w - edge, ry + sh);
         pads[RB].set(w - edge - 2 * sw - gap, ry, w - edge - sw - gap, ry + sh);
-        // View và Menu ở giữa phía trên như tay cầm thật
+        // cài đặt, menu, bản đồ nhỏ ở giữa phía trên
         float t = 8.5f * u, top = landscape || !keysShown() ? 1.5f * u : ly - sh;
-        cell(VIEW, w / 2 - t * 0.75f, top + t / 2, t);
-        cell(MENU, w / 2 + t * 0.75f, top + t / 2, t);
+        cell(VIEW, w / 2 - t * 1.4f, top + t / 2, t);
+        cell(MENU, w / 2, top + t / 2, t);
+        cell(MAP, w / 2 + t * 1.4f, top + t / 2, t);
         if (Build.VERSION.SDK_INT >= 29) setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, (int) (h * 0.6f), (int) w, (int) h)));
     }
     private void cell(int i, float x, float y, float s) { pads[i].set(x - s / 2, y - s / 2, x + s / 2, y + s / 2); }
@@ -146,10 +150,10 @@ final class GameView extends View {
         }
         if (keysShown()) {
             stick(c);
-            for (int i = A; i <= VIEW; i++) button(c, i);
+            for (int i = A; i <= MAP; i++) if (i != VIEW) button(c, i);
         }
         if (gearShown()) {
-            button(c, MENU);
+            button(c, VIEW);
             if (!keysShown()) postInvalidateDelayed(Math.max(50, 5050 - (now - lastTouch)));
         }
     }
@@ -175,8 +179,8 @@ final class GameView extends View {
                 continue;
             }
             // nhãn nút: X Y A LB RB LT RT
-            String s = Hooks.LABELS[ch & 15];
-            boolean bar = (ch & 16) != 0;
+            String s = Hooks.labelName(ch);
+            boolean bar = (ch & 16) != 0 && t[i + 2] > screen.H - 40;
             text.setTextSize(7 * ky);
             float w = text.measureText(s), mid = x + 2 * kx;
             if (bar) {
@@ -224,24 +228,38 @@ final class GameView extends View {
         ui.setColor(TINT[i] & 0xffffff | 0xe0000000);
         float x = r.centerX(), y = r.centerY(), q = r.height() * 0.2f;
         if (i == MENU) { for (int k = -1; k <= 1; k++) c.drawLine(x - q, y + k * q * 0.8f, x + q, y + k * q * 0.8f, ui); return; }
-        if (i == VIEW) {
-            tmp.set(x - q * 1.1f, y - q, x + q * 0.4f, y + q * 0.4f); c.drawRect(tmp, ui);
-            tmp.offset(q * 0.7f, q * 0.6f); c.drawRect(tmp, ui);
+        if (i == VIEW) {                            // bánh răng
+            c.drawCircle(x, y, q * 0.75f, ui);
+            for (int k = 0; k < 8; k++) {
+                float s = (float) Math.sin(k * Math.PI / 4), t = (float) Math.cos(k * Math.PI / 4);
+                c.drawLine(x + s * q * 0.9f, y + t * q * 0.9f, x + s * q * 1.35f, y + t * q * 1.35f, ui);
+            }
+            return;
+        }
+        if (i == MAP) {                             // tờ bản đồ gấp ba
+            for (int k = -1; k <= 2; k++) c.drawLine(x + (k - 0.5f) * q * 0.8f, y - q + (k & 1) * q * 0.4f, x + (k - 0.5f) * q * 0.8f, y + q * 0.7f + (k & 1) * q * 0.4f, ui);
+            for (int k = -1; k <= 1; k++) for (int j = 0; j < 2; j++)
+                c.drawLine(x + (k - 0.5f) * q * 0.8f, y - q + (k & 1) * q * 0.4f + j * q * 1.7f, x + (k + 0.5f) * q * 0.8f, y - q + (k + 1 & 1) * q * 0.4f + j * q * 1.7f, ui);
             return;
         }
         ui.setStyle(Paint.Style.FILL);
         ui.setTextAlign(Paint.Align.CENTER);
-        ui.setTextSize(r.height() * 0.5f);
-        c.drawText(NAME[i], x, y - (ui.ascent() + ui.descent()) / 2, ui);
+        String note = (playing ? PLAY : CHOOSE)[i];
+        float up = note.isEmpty() ? 0 : r.height() * 0.13f;
+        ui.setTextSize(r.height() * (note.isEmpty() ? 0.5f : 0.42f));
+        c.drawText(NAME[i], x, y - up - (ui.ascent() + ui.descent()) / 2, ui);
+        if (up == 0) return;
+        ui.setTextSize(r.height() * (round ? 0.2f : 0.28f));
+        c.drawText(note, x, r.bottom - r.height() * (round ? 0.2f : 0.1f), ui);
     }
 
     // ---- chạm ----
     private int hit(float x, float y) {
-        if (gearShown() && pads[MENU].contains(x, y)) return MENU;
+        if (gearShown() && pads[VIEW].contains(x, y)) return VIEW;
         if (!keysShown()) return -1;
         int best = -1;
         float near = 1;
-        for (int i = A; i <= VIEW; i++) {
+        for (int i = A; i <= MAP; i++) {
             RectF r = pads[i];
             // chọn nút gần nhất, cho lệch ra ngoài mép một chút
             float d = Math.max(Math.abs(x - r.centerX()) / (r.width() * 0.6f), Math.abs(y - r.centerY()) / (r.height() * 0.6f));
@@ -266,15 +284,15 @@ final class GameView extends View {
     private void press(int finger, int i) {
         boolean already = fingers.indexOfValue(i) >= 0;
         fingers.put(finger, i);
-        if (i != MENU && !already) keys.key(true, CODE[i]);
+        if (i != VIEW && !already) keys.button(true, i);
     }
     private void release(int finger, boolean run) {
         int at = fingers.indexOfKey(finger);
         if (at < 0) return;
         int i = fingers.valueAt(at);
         fingers.removeAt(at);
-        if (i == MENU) { if (run) keys.settings(); }
-        else if (fingers.indexOfValue(i) < 0) keys.key(false, CODE[i]);
+        if (i == VIEW) { if (run) keys.button(true, VIEW); }
+        else if (fingers.indexOfValue(i) < 0) keys.button(false, i);
     }
     void releaseAll() { while (fingers.size() > 0) release(fingers.keyAt(0), false); stickFinger = -1; invalidate(); }
 
@@ -292,7 +310,7 @@ final class GameView extends View {
             int at = stickFinger < 0 ? -1 : e.findPointerIndex(stickFinger);
             if (at >= 0) { thumbX = e.getX(at); thumbY = e.getY(at); steer(stickFinger); }
         } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
-            release(id, fingers.get(id, -1) == MENU && pads[MENU].contains(e.getX(p), e.getY(p)));
+            release(id, fingers.get(id, -1) == VIEW && pads[VIEW].contains(e.getX(p), e.getY(p)));
             if (id == stickFinger) stickFinger = -1;
         } else if (a == MotionEvent.ACTION_CANCEL) releaseAll();
         invalidate();
