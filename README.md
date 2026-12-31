@@ -24,3 +24,10 @@ Phiên bản 1.0.3-vi.7 cho Android 7.0 trở lên.
 ## Hình ảnh
 
 <img src="hinh/choi-chung.jpg" alt="Hai người chơi trong cùng một khu" width="420">
+
+## Nguồn
+
+- Game gốc: Heroes Lore 4 (영웅서기 4), © Electronic Arts Korea LLC. Bản quyền game thuộc về chủ sở hữu.
+- Bản Android gốc: [GUPRON98/HeroesLore4-Android](https://github.com/GUPRON98/HeroesLore4-Android), v1.0.0
+- Font chữ: Be Vietnam Pro, giấy phép OFL
+- Đây là bản do người hâm mộ làm, không liên quan tới Electronic Arts.
