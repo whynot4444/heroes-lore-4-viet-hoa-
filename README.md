@@ -2,6 +2,8 @@
 
 Phiên bản 1.0.3-vi.7 cho Android 7.0 trở lên.
 
+![Chơi chung trên AYN Thor và AYN Odin 3](hinh/hai-may.jpg)
+
 ## Tính năng
 
 - Tiếng Việt toàn bộ: menu, trợ giúp, vật phẩm, kỹ năng, nhiệm vụ, cốt truyện của cả Tyr và Lurein
@@ -18,3 +20,7 @@ Phiên bản 1.0.3-vi.7 cho Android 7.0 trở lên.
 - Chơi chung hai máy qua wifi hoặc hotspot: đi chung, đánh chung quái và boss, đánh nhau (PvP), trao đổi đồ và tiền (mặc định tắt)
 - Bản đồ khu vực ở màn hình phụ cho máy hai màn hình, hiện cả trong cảnh kể chuyện (mặc định tắt)
 - Mục gian lận: hồi HP, bất tử, tăng chỉ số
+
+## Hình ảnh
+
+<img src="hinh/choi-chung.jpg" alt="Hai người chơi trong cùng một khu" width="420">
