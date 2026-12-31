@@ -22,13 +22,15 @@ public final class MapPeek {
         int m = g(0x18);
         if (!ok(m, 0x360)) return null;
         int tw = s8(m + 0x7e), th = s8(m + 0x7f), grid = r(m + 0x2cc), hero = g(0x448);
-        if (tw <= 0 || th <= 0 || !ok(hero, 16)) return null;
+        if (tw <= 0 || th <= 0) return null;
         MapPeek p = new MapPeek();
         int pw = r(m + 0x84), ph = r(m + 0x88);
         p.w = pw / tw; p.h = ph / th;
         if (p.w < 5 || p.h < 5 || p.w > 400 || p.h > 400 || !ok(grid, p.w * p.h)) return null;
-        int hx = r(hero + 8), hy = r(hero + 12);
-        if (hx < 0 || hy < 0 || hx >= pw || hy >= ph || hx == 0 && hy == 0) return null;
+        // Trong cảnh kể chuyện nhân vật có thể chưa được đặt vào bản đồ: vẫn vẽ bản đồ, chỉ bỏ dấu "mình"
+        boolean has = ok(hero, 0x98);
+        int hx = has ? r(hero + 8) : -1, hy = has ? r(hero + 12) : -1;
+        if (hx < 0 || hy < 0 || hx >= pw || hy >= ph || hx == 0 && hy == 0) has = false;
         byte[] c = p.cells = new byte[p.w * p.h];
         int at = Hooks.o(grid), free = 0;
         for (int i = 0; i < c.length; i++) {
@@ -36,14 +38,16 @@ public final class MapPeek {
             if (v == 0 || v >= 7 && v <= 10) { c[i] = 1; free++; }
         }
         if (free == 0) return null;
+        boolean onMap = has;
         for (int y = 0; y < p.h; y++) for (int x = 0; x < p.w; x++) {
             int i = y * p.w + x;
             if (c[i] != 0) continue;
             if (x > 0 && c[i - 1] == 1 || x + 1 < p.w && c[i + 1] == 1 || y > 0 && c[i - p.w] == 1 || y + 1 < p.h && c[i + p.w] == 1) c[i] = 2;
         }
+        if (onMap && c[Math.min(p.h - 1, hy / th) * p.w + Math.min(p.w - 1, hx / tw)] == 0) onMap = false;   // nằm ngoài lối đi: chưa vào cảnh
         int[] a = new int[600];
         int n = 0;
-        a[n++] = 0; a[n++] = hx; a[n++] = hy;
+        if (onMap) { a[n++] = 0; a[n++] = hx; a[n++] = hy; }
         int npc = g(0x1c), count = s8(npc + 8);
         for (int i = 1; i < count && n < 300; i++) {
             int e = npc + 12 + 12 * i, x = s16(e), y = s16(e + 2), type = Hooks.cpu.rd8(e + 4), kind = Hooks.cpu.rd8(e + 7);
@@ -65,7 +69,7 @@ public final class MapPeek {
         p.marks = java.util.Arrays.copyOf(a, n);
         for (int i = 0; i < n; i += 3) { p.marks[i + 1] = p.marks[i + 1] * 16 / tw; p.marks[i + 2] = p.marks[i + 2] * 16 / th; }
         String zone = text(r(m + 0x288)), area = text(r(m + 0x28c));
-        p.lurein = Hooks.cpu.rd8(hero + 0x95) == 'L';
+        p.lurein = ok(hero, 0x98) && Hooks.cpu.rd8(hero + 0x95) == 'L';
         p.title = zone.isEmpty() || area.isEmpty() ? zone + area : zone + " - " + area;
         return p;
     }
