@@ -21,7 +21,7 @@ final class Link {
     }
 
     final String id = Long.toHexString(new Random().nextLong() | 1L << 63);
-    final String name;
+    volatile String name;
     private final Events events;
     final ConcurrentLinkedQueue<byte[]> inbox = new ConcurrentLinkedQueue<>();
     private final LinkedBlockingQueue<byte[]> outbox = new LinkedBlockingQueue<>(4000);

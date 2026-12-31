@@ -10,7 +10,7 @@ import java.util.zip.*;
 final class Coop {
     interface Say { void say(String text); }
 
-    private static final int STATE = 1, SPRITE = 2, MON = 3, HIT = 4, PVP = 5, LOSE = 6, WANT = 7;
+    private static final int STATE = 1, SPRITE = 2, MON = 3, HIT = 4, PVP = 5, LOSE = 6, WANT = 7, NAME = 8;
     private static Cpu cpu;
     private static byte[] m;
     static volatile Link link;
@@ -108,6 +108,8 @@ final class Coop {
         if (sameScene()) { judge(); if ((frame & 1) == 1) sendMons(); }
         if (beaten > 0 && --beaten == 0) { cpu.wr32(h + 0xa4, Math.max(cpu.rd32(h + 0xa4), cpu.rd32(h + 0xa8) / 2)); }
     }
+    /** Báo cho máy kia biết mình vừa đổi tên. */
+    static void rename() { if (on()) try { begin(NAME).writeUTF(link.name); done(); } catch (IOException ignored) { } }
     private static boolean linked;
     private static int lastArea, beaten;
     private static void reset() { pics = cache(); mine = cache(); lastPic = null; mons.clear(); mate.alive = -1000; mate.pvp = false; beaten = 0; asked.clear(); faults = 0; }
@@ -143,6 +145,14 @@ final class Coop {
                 q.pvp = d.readBoolean(); q.busy = d.readBoolean(); q.map = map; q.alive = frame;
                 if (!had) { q.sx = q.x; q.sy = q.y; if (together()) say.say(link.friend + (sameScene() ? " đang ở cùng khu" : " ở cùng khu nhưng khác đoạn truyện, quái của ai nấy đánh")); }
                 if (!pics.containsKey(q.key) && together()) want(q.key);
+                break;
+            }
+            case NAME: {
+                String n = d.readUTF().trim();
+                if (n.isEmpty() || n.equals(link.friend)) break;
+                String old = link.friend;
+                link.friend = n.length() > 16 ? n.substring(0, 16) : n;
+                say.say(old + " đổi tên thành " + link.friend);
                 break;
             }
             case WANT: { mine.remove(d.readInt()); break; }
@@ -264,6 +274,7 @@ final class Coop {
     }
     private static void tag() {
         int x = Math.round(mate.sx) + camX, y = Math.round(mate.sy) + camY, top = y - 50, W = Hooks.screenPitch / 2;
+        if (top < 30) top = y + 18;              // sát mép trên thì bị thanh máu quái che: đưa xuống dưới chân
         // thanh máu
         int full = 26, fill = Math.max(0, Math.min(full, (int) ((long) mate.hp * full / mate.max)));
         for (int j = -1; j <= 2; j++) for (int i = -1; i <= full; i++) {

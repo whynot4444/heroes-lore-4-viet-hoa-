@@ -47,7 +47,7 @@ final class Together implements Link.Events, Coop.Say, Trade.Ui {
     }
 
     // ---- từ các luồng khác ----
-    @Override public void say(final String s) { ui(new Runnable() { public void run() { Toast.makeText(main, s, Toast.LENGTH_SHORT).show(); } }); }
+    @Override public void say(final String s) { ui(new Runnable() { public void run() { Toast.makeText(main, s, Toast.LENGTH_SHORT).show(); refresh(); } }); }
     @Override public void peers(final List<Link.Peer> l) { ui(new Runnable() { public void run() { peers = l; refresh(); } }); }
     @Override public void state(final boolean on, final String s) {
         ui(new Runnable() { public void run() {
@@ -104,6 +104,7 @@ final class Together implements Link.Events, Coop.Say, Trade.Ui {
             r.add("Đang chơi với " + l.friend); acts.add(null);
             r.add(view.asked ? "Trao đổi đồ (" + l.friend + " đang rủ)..." : "Trao đổi đồ..."); acts.add(new Runnable() { public void run() { openTrade(); } });
             r.add("Cho phép đánh nhau: " + (Prefs.pvp ? Coop.mate.pvp ? "Bật" : "Bật, đợi " + l.friend + " bật" : "Tắt")); acts.add(new Runnable() { public void run() { Prefs.pvp = !Prefs.pvp; Coop.pvp = Prefs.pvp; Prefs.save(); refresh(); } });
+            name(r);
             r.add("Ngắt kết nối"); acts.add(new Runnable() { public void run() { l.leave(); } });
         } else {
             r.add(note); acts.add(null);
@@ -111,6 +112,7 @@ final class Together implements Link.Events, Coop.Say, Trade.Ui {
                 r.add("Nối với " + p.name + " (" + p.at.getHostAddress() + ")");
                 acts.add(new Runnable() { public void run() { note = "Đang xin nối, đợi " + p.name + " đồng ý..."; refresh(); l.join(p.at); } });
             }
+            name(r);
             String me = Link.address();
             r.add("Không thấy máy kia? Gõ địa chỉ của nó..."); acts.add(new Runnable() { public void run() { address(l); } });
             r.add(me.isEmpty() ? "Máy này chưa vào wifi" : "Địa chỉ máy này: " + me); acts.add(null);
@@ -119,10 +121,12 @@ final class Together implements Link.Events, Coop.Say, Trade.Ui {
         return r.toArray(new String[0]);
     }
     private void name(List<String> r) {
-        r.add("Tên của mình: " + Prefs.name);
+        r.add("Đổi tên của mình: " + Prefs.name);
         acts.add(new Runnable() { public void run() { prompt("Tên của mình", Prefs.name, InputType.TYPE_CLASS_TEXT, new Text() { public void ok(String s) {
             if (s.isEmpty()) return;
-            Prefs.name = s.length() > 16 ? s.substring(0, 16) : s; Prefs.save(); refresh();
+            Prefs.name = s.length() > 16 ? s.substring(0, 16) : s; Prefs.save();
+            if (link != null) { link.name = Prefs.name; game(new Runnable() { public void run() { Coop.rename(); } }); }
+            refresh();
         } }); } });
     }
     private void address(final Link l) {

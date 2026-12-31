@@ -1,6 +1,6 @@
 # Heroes Lore 4 Việt hóa
 
-Phiên bản 1.0.3-vi.6 cho Android 7.0 trở lên.
+Phiên bản 1.0.3-vi.7 cho Android 7.0 trở lên.
 
 ## Tính năng
 
